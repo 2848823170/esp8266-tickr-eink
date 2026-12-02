@@ -1,0 +1,14 @@
+# PlatformIO build & IDE artifacts
+.pio/
+.vscode/
+*.log
+*.tmp
+__pycache__/
+*.pyc
+
+# Sensitive / third-party local-only device backups (NEVER commit to GitHub!)
+# - tail_eeprom_rfcal_64KB.bin contains ESP8266 Flash 0x3FE000 Wi-Fi credentials & RF cal
+# - firmware_1MB.bin is original vendor stock firmware
+backup/tail_eeprom_rfcal_64KB.bin
+backup/firmware_1MB.bin
+backup/esp8266-btc-eink-source-backup.zip

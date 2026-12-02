@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TickrEInk · USB 即插即用控制台</title>
+<style>
+:root{
+  --bg:#f4f4f0; --card:#ffffff; --ink:#111111; --muted:#686864;
+  --line:#e2e2dc; --soft:#f8f8f5; --ok:#127a3a; --warn:#b85d00;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg); color:var(--ink); padding:20px 16px 40px; line-height:1.45;
+}
+.wrap{max-width:600px;margin:0 auto}
+.hdr{
+  background:#111; color:#fff; padding:18px 20px; border-radius:16px;
+  margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; gap:12px;
+}
+.hdr h1{font-size:18px;font-weight:800;letter-spacing:.4px}
+.hdr .sub{font-size:12px;color:#bbb;margin-top:3px}
+.conn-bar{
+  background:var(--card); border:1.5px solid var(--line); border-radius:14px;
+  padding:14px 16px; margin-bottom:14px; display:flex; flex-wrap:wrap;
+  justify-content:space-between; align-items:center; gap:10px;
+}
+.conn-state{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:700}
+.dot{width:10px;height:10px;border-radius:50%;background:#bbb;flex-shrink:0}
+.dot.on{background:#18a04b;box-shadow:0 0 0 3px rgba(24,160,75,.18)}
+.dot.busy{background:#d97706;box-shadow:0 0 0 3px rgba(217,119,6,.2)}
+.conn-meta{font-size:11px;color:var(--muted);font-family:ui-monospace,Consolas,monospace;margin-top:2px}
+.conn-btns{display:flex;gap:8px;flex-wrap:wrap}
+button{
+  border:none; border-radius:9px; font-size:13px; font-weight:700;
+  cursor:pointer; padding:9px 14px; transition:opacity .12s,transform .08s;
+}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.42;cursor:not-allowed;transform:none}
+.btn-dark{background:#111;color:#fff}
+.btn-light{background:#e9e9e3;color:#111}
+.btn-outline{background:#fff;color:#111;border:1.5px solid #ccc}
+.btn-sleep{background:#1f2937;color:#fff}
+.pill-row{display:flex;gap:6px;flex-wrap:wrap}
+.pill{
+  font-size:11px; background:#262626; color:#eee; padding:4px 9px;
+  border-radius:20px; font-family:ui-monospace,Consolas,monospace;
+}
+.panel{transition:opacity .18s}
+.panel.locked{opacity:.48;pointer-events:none;user-select:none}
+.card{
+  background:var(--card); border:1px solid var(--line); border-radius:14px;
+  padding:15px 16px; margin-bottom:13px;
+}
+.sec-title{
+  font-size:12px; font-weight:700; color:var(--muted); letter-spacing:.5px;
+  margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;
+}
+.asset-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.asset-btn{
+  border:1.5px solid var(--line); background:var(--soft); border-radius:10px;
+  padding:10px 4px; text-align:center; cursor:pointer; transition:all .12s;
+}
+.asset-btn:hover{border-color:#777}
+.asset-btn.active{background:#111;color:#fff;border-color:#111}
+.asset-btn .sym{font-size:13px;font-weight:800}
+.asset-btn .prc{font-size:11px;font-family:ui-monospace,Consolas,monospace;margin-top:3px;opacity:.92}
+.asset-btn .chg{font-size:10px;font-family:ui-monospace,Consolas,monospace;margin-top:1px}
+.tf-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tf-btn{
+  border:1.5px solid var(--line); background:var(--soft); border-radius:9px;
+  padding:9px 6px; text-align:center; font-size:13px; font-weight:700; cursor:pointer;
+}
+.tf-btn:hover{border-color:#777}
+.tf-btn.active{background:#111;color:#fff;border-color:#111}
+.tf-btn .subt{font-size:10px;font-weight:400;opacity:.72;margin-top:1px}
+.ui-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.ui-btn{
+  border:1.5px solid var(--line); background:var(--soft); border-radius:10px;
+  padding:11px 12px; text-align:left; cursor:pointer;
+}
+.ui-btn:hover{border-color:#777}
+.ui-btn.active{background:#111;color:#fff;border-color:#111}
+.ui-btn .t{font-size:13px;font-weight:700}
+.ui-btn .d{font-size:11px;opacity:.72;margin-top:3px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
+select,input{
+  width:100%; padding:9px 10px; border:1px solid #ccc; border-radius:8px;
+  font-size:13px; background:#fff; color:#111;
+}
+.btn-row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn-row button{flex:1;min-width:130px}
+.note{
+  font-size:11.5px; color:#444; background:#f7f7f2; border:1px solid #e4e4dc;
+  border-radius:9px; padding:10px 12px; margin-top:11px; line-height:1.6;
+}
+.warn-banner{
+  display:none; background:#fff4e5; border:1px solid #f0c38e; color:#8a4500;
+  border-radius:12px; padding:12px 14px; font-size:12.5px; margin-bottom:13px;
+}
+details summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--muted);user-select:none}
+.logbox{
+  margin-top:10px; background:#141414; color:#d8f3dc; border-radius:9px;
+  padding:10px; font-family:ui-monospace,Consolas,monospace; font-size:11px;
+  max-height:160px; overflow-y:auto; white-space:pre-wrap; word-break:break-all;
+}
+.toast{
+  position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+  background:#111; color:#fff; padding:9px 18px; border-radius:22px;
+  font-size:12.5px; opacity:0; pointer-events:none; transition:opacity .2s; z-index:99;
+  box-shadow:0 6px 20px rgba(0,0,0,.22);
+}
+.toast.show{opacity:.96}
+@media(max-width:480px){.asset-grid{grid-template-columns:repeat(3,1fr)}.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>TICKR · E-INK USB 控制台</h1>
+      <div class="sub">平时彻底关闭 Wi-Fi · 插电脑 USB 免装软件即插即用</div>
+    </div>
+    <div class="pill-row">
+      <span class="pill" id="batInfo">--V</span>
+      <span class="pill" id="envInfo" style="display:none">--°C</span>
+    </div>
+  </div>
+
+  <div class="warn-banner" id="noSerialWarn">
+    ⚠️ 当前浏览器不支持 <b>Web Serial API</b>。请使用 <b>Chrome</b> 或 <b>Microsoft Edge</b> 浏览器打开本 HTML 文件即可零安装即插即用！
+  </div>
+
+  <div class="conn-bar">
+    <div>
+      <div class="conn-state">
+        <span class="dot" id="connDot"></span>
+        <span id="connText">未连接设备（请插上 USB 线后点击右侧连接）</span>
+      </div>
+      <div class="conn-meta" id="connMeta">Wi-Fi 默认关闭 · 仅到点短暂连网 3~5 秒拉取最新行情</div>
+    </div>
+    <div class="conn-btns">
+      <button class="btn-dark" id="btnConnect" onclick="connectUsb()">🔌 连接墨水屏</button>
+      <button class="btn-outline" id="btnWake" onclick="wakeDevice()" style="display:none" title="若设备正在 0.03mA 深睡中，点此一键唤醒">⚡ 唤醒深睡</button>
+      <button class="btn-light" id="btnDisconnect" onclick="disconnectUsb()" style="display:none">断开</button>
+    </div>
+  </div>
+
+  <div class="panel locked" id="mainPanel">
+    <div class="card">
+      <div class="sec-title">
+        <span>当前显示品种（离线秒切 · 0.36s 丝滑局刷）</span>
+        <span id="srcInfo" style="font-family:monospace">--</span>
+      </div>
+      <div class="asset-grid" id="assetGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title"><span>时间周期 (Timeframe)</span><span style="font-size:11px;font-weight:400">切换后自动短连 5 秒拉取新周期</span></div>
+      <div class="tf-grid" id="tfGrid">
+        <div class="tf-btn" onclick="sendConfig({timeframeIdx:0})">15 分钟<div class="subt">15m 短线</div></div>
+        <div class="tf-btn" onclick="sendConfig({timeframeIdx:1})">1 小时<div class="subt">1h 趋势</div></div>
+        <div class="tf-btn" onclick="sendConfig({timeframeIdx:2})">4 小时<div class="subt">4h 波段</div></div>
+        <div class="tf-btn" onclick="sendConfig({timeframeIdx:3})">日 线<div class="subt">1d 涨跌</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title"><span>墨水屏 UI 界面风格（5 套可选 · 点选即刻刷屏预览）</span></div>
+      <div class="ui-grid" id="uiGrid">
+        <div class="ui-btn" onclick="sendConfig({uiTheme:0})">
+          <div class="t">Tickrmeter 巨字牌</div>
+          <div class="d">左黑品种块 + 居中超大价格 + 涨跌额</div>
+        </div>
+        <div class="ui-btn" onclick="sendConfig({uiTheme:1})">
+          <div class="t">Tickrmeter + K线图</div>
+          <div class="d">左黑品种块 + 大字报价 + 24根蜡烛图</div>
+        </div>
+        <div class="ui-btn" onclick="sendConfig({uiTheme:2})">
+          <div class="t">Tickrmeter + 走势线</div>
+          <div class="d">左黑品种块 + 报价 + 基准线面积走势</div>
+        </div>
+        <div class="ui-btn" onclick="sendConfig({uiTheme:3})">
+          <div class="t">Pro 全宽 K 线图</div>
+          <div class="d">4品种顶栏 + 全宽24根蜡烛图 + 日期轴</div>
+        </div>
+        <div class="ui-btn" onclick="sendConfig({uiTheme:4})" style="grid-column:1 / -1">
+          <div class="t">Swiss 全宽面积走势图</div>
+          <div class="d">4品种顶栏 + 全宽加粗折线与半色调网点阴影</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title"><span>定时同步、省电墨水与按键偏好</span></div>
+      <div class="row" style="margin-top:0">
+        <div>
+          <label>定时短连 Wi-Fi 更新间隔</label>
+          <select id="refreshMinutes" onchange="savePrefs()">
+            <option value="1">每 1 分钟</option>
+            <option value="5">每 5 分钟</option>
+            <option value="15">每 15 分钟</option>
+            <option value="60">每 1 小时（省电推荐）</option>
+            <option value="240">每 4 小时（超长续航）</option>
+            <option value="480">每 8 小时（极限续航）</option>
+          </select>
+        </div>
+        <div>
+          <label>离网自动轮播（纯读本地缓存）</label>
+          <select id="autoCycleSec" onchange="savePrefs()">
+            <option value="0">关闭（固定当前品种）</option>
+            <option value="30">每 30 秒一轮</option>
+            <option value="60">每 1 分钟一轮</option>
+            <option value="300">每 5 分钟一轮</option>
+            <option value="600">每 10 分钟一轮</option>
+            <option value="1800">每 30 分钟一轮</option>
+            <option value="3600">每 1 小时一轮</option>
+            <option value="14400">每 4 小时一轮</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>省电模式（两者平时均关闭 Wi-Fi）</label>
+          <select id="powerMode" onchange="savePrefs()">
+            <option value="0">离线常亮快切（~15mA · 按键随时 0.36s 秒切）</option>
+            <option value="2">深度省电墨水（0.03mA · 纯电池 1~2 个月！）</option>
+          </select>
+        </div>
+        <div>
+          <label>去残影洗屏频率</label>
+          <select id="cleanEveryN" onchange="savePrefs()">
+            <option value="20">丝滑局刷优先（每20次洗屏）</option>
+            <option value="12">丝滑均衡（每12次自动洗屏）</option>
+            <option value="5">强效去残影（每5次自动洗屏）</option>
+            <option value="1">纯净印刷画质（每次全刷）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>屏幕方向（决定三键在右下角或左上角）</label>
+          <select id="rotation" onchange="savePrefs()">
+            <option value="1">正向 90°（三键在右下：左切品种 / 中换周期 / 最右RST）</option>
+            <option value="3">翻转 270°（三键在左上：最左RST / 中换周期 / 右切品种）</option>
+          </select>
+        </div>
+        <div>
+          <label>两个功能键分配（靠外角那颗永远是硬件 RST）</label>
+          <select id="swapButtons" onchange="savePrefs()">
+            <option value="0">默认（中键换周期 · 侧键切品种）</option>
+            <option value="1">对调（中键切品种 · 侧键换周期）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-dark" onclick="cmdSync()">⚡ 短连拉取最新行情</button>
+        <button class="btn-light" onclick="cmdFullRefresh()">🧹 全屏洗屏去残影</button>
+        <button class="btn-sleep" onclick="cmdSleepNow()">🌙 立即进入深睡省电</button>
+      </div>
+
+      <div class="note">
+        <b>零常驻 Wi-Fi 省电工作流：</b><br>
+        ① 日常 Wi-Fi 彻底关闭，只在到达上面设定的 <b>1h / 4h / 8h</b> 间隔时自动短连 3~5 秒更新行情并写入本地缓存，随后立刻断网。<br>
+        ② 想调参数时直接插上电脑 USB 点顶部「连接墨水屏」——<b>即使设备正在 0.03mA 深度休眠，也会自动通过 USB 一键唤醒</b>，调完点「立即进入深睡省电」即可拔线拿走！
+      </div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>配置定时拉取用的 Wi-Fi 密码（当前：<span id="curWifi">--</span>）</summary>
+        <div class="row" style="margin-top:10px">
+          <div><label>Wi-Fi 名称 (2.4GHz)</label><input id="ssid" placeholder="输入家里/办公室 2.4G Wi-Fi"></div>
+          <div><label>Wi-Fi 密码</label><input id="password" type="password" placeholder="输入密码"></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn-dark" onclick="cmdSaveWifi()">保存 Wi-Fi 并测试一次短暂拉取</button>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>设备实时运行日志与硬件状态（调试展开）</summary>
+        <div class="logbox" id="logBox">等待连接 USB 设备...</div>
+      </details>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const SYMS = ['BTC', 'ETH', 'NVDA', 'QQQ'];
+let port = null, reader = null, writer = null, keepReading = false;
+let lineBuf = '', gotStatus = false, statusWaitTimer = null;
+
+if (!('serial' in navigator)) {
+  document.getElementById('noSerialWarn').style.display = 'block';
+  document.getElementById('btnConnect').disabled = true;
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._tid);
+  toast._tid = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function addLog(line) {
+  const box = document.getElementById('logBox');
+  const ts = new Date().toTimeString().slice(0, 8);
+  box.textContent += `[${ts}] ${line}\n`;
+  if (box.textContent.length > 8000) box.textContent = box.textContent.slice(-6000);
+  box.scrollTop = box.scrollHeight;
+}
+
+function setConnUI(state, text, meta) {
+  const dot = document.getElementById('connDot');
+  dot.className = 'dot' + (state === 'on' ? ' on' : (state === 'busy' ? ' busy' : ''));
+  document.getElementById('connText').textContent = text;
+  if (meta) document.getElementById('connMeta').textContent = meta;
+  const connected = (state === 'on' || state === 'busy');
+  document.getElementById('btnConnect').style.display = connected ? 'none' : '';
+  document.getElementById('btnDisconnect').style.display = connected ? '' : 'none';
+  document.getElementById('btnWake').style.display = (port && !gotStatus) ? '' : 'none';
+  document.getElementById('mainPanel').classList.toggle('locked', !gotStatus);
+}
+
+function fmtP(p) {
+  if (!p || p <= 0) return '--';
+  return p >= 1000 ? ('$' + Math.round(p).toLocaleString()) : ('$' + p.toFixed(2));
+}
+
+function renderStatus(d) {
+  gotStatus = true;
+  clearTimeout(statusWaitTimer);
+  setConnUI(
+    d.wifiActive ? 'busy' : 'on',
+    d.wifiActive ? '短暂联网同步中...' : '已通过 USB 连接 · Wi-Fi 已彻底关闭',
+    `固件 ${d.ver || 'v6'} · 局刷 ${d.lastDrawMs || 0}ms · Heap ${d.freeHeap || 0}B · ${d.lastSyncMsg || '离线就绪'}`
+  );
+
+  document.getElementById('batInfo').textContent = `${(d.bat || 0).toFixed(2)}V (${d.batPct || 0}%)`;
+  if (typeof d.tempC === 'number' && d.tempC > -50) {
+    const ei = document.getElementById('envInfo');
+    ei.style.display = '';
+    ei.textContent = `${d.tempC.toFixed(1)}°C · ${Math.round(d.humiPct || 0)}%`;
+  }
+  document.getElementById('curWifi').textContent = d.ssid || '未设置';
+  const curA = (d.assets && d.assets[d.assetIdx]) || {};
+  document.getElementById('srcInfo').textContent = curA.valid ? `${SYMS[d.assetIdx]} · 缓存源 ${curA.src}` : '待同步';
+
+  const ag = document.getElementById('assetGrid');
+  ag.innerHTML = '';
+  SYMS.forEach((s, i) => {
+    const item = (d.assets && d.assets[i]) || {};
+    const div = document.createElement('div');
+    div.className = 'asset-btn' + (i === d.assetIdx ? ' active' : '');
+    const chgTxt = item.valid ? ((item.chg >= 0 ? '+' : '') + item.chg.toFixed(2) + '%') : '--';
+    div.innerHTML = `<div class="sym">${s}</div><div class="prc">${item.valid ? fmtP(item.price) : '--'}</div><div class="chg">${chgTxt}</div>`;
+    div.onclick = () => sendConfig({ assetIdx: i });
+    ag.appendChild(div);
+  });
+
+  [...document.getElementById('tfGrid').children].forEach((el, i) => el.classList.toggle('active', i === d.timeframeIdx));
+  [...document.getElementById('uiGrid').children].forEach((el, i) => el.classList.toggle('active', i === d.uiTheme));
+
+  document.getElementById('refreshMinutes').value = String(d.refreshMinutes || 60);
+  document.getElementById('autoCycleSec').value = String(d.autoCycleSec || 0);
+  document.getElementById('powerMode').value = (d.powerMode === 2) ? '2' : '0';
+  document.getElementById('cleanEveryN').value = String(d.cleanEveryN || 12);
+  document.getElementById('rotation').value = String(d.rotation === 3 ? 3 : 1);
+  document.getElementById('swapButtons').value = d.swapButtons ? '1' : '0';
+}
+
+function handleLine(line) {
+  line = line.trim();
+  if (!line) return;
+  const idx = line.indexOf('@@{');
+  if (idx >= 0) {
+    try {
+      const obj = JSON.parse(line.slice(idx + 2));
+      if (obj.type === 'status') {
+        renderStatus(obj);
+      } else if (obj.type === 'busy') {
+        setConnUI('busy', obj.msg || '同步中...', 'Wi-Fi 短暂开启中，拉完后立刻关闭');
+        toast(obj.msg || '同步中...');
+        addLog('⏳ ' + obj.msg);
+      } else if (obj.type === 'log') {
+        toast(obj.msg);
+        addLog('ℹ️ ' + obj.msg);
+      } else if (obj.type === 'boot') {
+        addLog('🔌 ' + obj.msg);
+        // 设备刚醒来，立刻抢占 USB 调参握手窗!
+        sendCmd({ cmd: 'status', refreshSensors: true });
+      }
+    } catch (e) {
+      addLog('JSON解析跳过: ' + line);
+    }
+  } else {
+    addLog(line);
+  }
+}
+
+async function readLoop() {
+  const decoder = new TextDecoder();
+  while (port && port.readable && keepReading) {
+    reader = port.readable.getReader();
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (value) {
+          lineBuf += decoder.decode(value, { stream: true });
+          const parts = lineBuf.split('\n');
+          lineBuf = parts.pop();
+          for (const p of parts) handleLine(p);
+        }
+      }
+    } catch (e) {
+      if (keepReading) addLog('串口读取中断: ' + e.message);
+    } finally {
+      try { reader.releaseLock(); } catch (_) {}
+      reader = null;
+    }
+  }
+}
+
+async function sendCmd(obj) {
+  if (!port || !port.writable) {
+    toast('请先点击连接墨水屏');
+    return;
+  }
+  const enc = new TextEncoder();
+  const payload = JSON.stringify(obj) + '\n';
+  const w = port.writable.getWriter();
+  try {
+    await w.write(enc.encode(payload));
+  } finally {
+    w.releaseLock();
+  }
+}
+
+async function wakeDevice() {
+  if (!port) return;
+  setConnUI('busy', '正在通过 USB 自动唤醒深睡中的墨水屏...', '发送硬件复位脉冲并握手进入 USB 调参模式');
+  addLog('⚡ 发送 USB RTS 唤醒脉冲...');
+  try {
+    await port.setSignals({ dataTerminalReady: false, requestToSend: true });
+    await new Promise(r => setTimeout(r, 90));
+    await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+  } catch (e) {
+    addLog('唤醒信号异常: ' + e.message);
+  }
+  // 在设备启动后的 450ms USB 握手窗内连续握手
+  for (let i = 0; i < 12 && !gotStatus && port; i++) {
+    await new Promise(r => setTimeout(r, 150));
+    try { await sendCmd({ cmd: 'status', refreshSensors: true }); } catch (_) {}
+  }
+  if (!gotStatus && port) {
+    setConnUI('busy', '仍未收到回应，请确认选对 COM 口（CH340）或轻按一下机身最右 RST', '点击右上角「唤醒深睡」可重试');
+    document.getElementById('btnWake').style.display = '';
+  }
+}
+
+async function openSelectedPort(selectedPort) {
+  port = selectedPort;
+  gotStatus = false;
+  lineBuf = '';
+  await port.open({ baudRate: 115200 });
+  // 确保 DTR=0, RTS=0 (正常全速运行，绝不拉低 GPIO0)
+  try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (_) {}
+  keepReading = true;
+  readLoop();
+
+  setConnUI('busy', '正在握手读取墨水屏状态...', '若设备处于深度休眠，1 秒后将自动唤醒');
+  addLog('✅ USB 串口已打开 (115200)');
+  await new Promise(r => setTimeout(r, 120));
+  await sendCmd({ cmd: 'status', refreshSensors: true });
+
+  // 若 850ms 无响应（大概率设备正在 0.03mA 深度休眠中），自动通过 RTS 脉冲一键唤醒!
+  statusWaitTimer = setTimeout(() => {
+    if (!gotStatus && port) {
+      wakeDevice();
+    }
+  }, 850);
+}
+
+async function connectUsb() {
+  try {
+    const selected = await navigator.serial.requestPort({
+      filters: [{ usbVendorId: 0x1A86 }] // 自动只筛出 CH340 墨水屏开发板
+    });
+    await openSelectedPort(selected);
+  } catch (e) {
+    if (e.name !== 'NotFoundError') {
+      toast('连接失败：' + e.message);
+      addLog('❌ ' + e.message);
+    }
+  }
+}
+
+async function disconnectUsb() {
+  clearTimeout(statusWaitTimer);
+  keepReading = false;
+  gotStatus = false;
+  try { if (reader) await reader.cancel(); } catch (_) {}
+  try { if (port) await port.close(); } catch (_) {}
+  port = null;
+  setConnUI('off', '已断开连接（可随时重新插入并点击连接）', '设备已回归离线低功耗运行');
+  addLog('🔌 已断开 USB 串口');
+}
+
+if ('serial' in navigator) {
+  navigator.serial.addEventListener('disconnect', (ev) => {
+    if (port && ev.target === port) {
+      disconnectUsb();
+      toast('检测到 USB 线已拔出');
+    }
+  });
+}
+
+async function sendConfig(patch) {
+  toast('已通过 USB 下发，墨水屏 0.36s 丝滑切换...');
+  await sendCmd({ cmd: 'config', ...patch });
+}
+
+async function savePrefs() {
+  await sendConfig({
+    refreshMinutes: parseInt(document.getElementById('refreshMinutes').value),
+    autoCycleSec: parseInt(document.getElementById('autoCycleSec').value),
+    powerMode: parseInt(document.getElementById('powerMode').value),
+    cleanEveryN: parseInt(document.getElementById('cleanEveryN').value),
+    rotation: parseInt(document.getElementById('rotation').value),
+    swapButtons: document.getElementById('swapButtons').value === '1'
+  });
+}
+
+async function cmdSync() {
+  toast('已通知设备短暂开启 Wi-Fi 拉取最新 4 品种...');
+  await sendCmd({ cmd: 'sync', all: true });
+}
+
+async function cmdFullRefresh() {
+  toast('正在执行深度双循环洗屏去残影...');
+  await sendCmd({ cmd: 'refresh', full: true, deep: true });
+}
+
+async function cmdSleepNow() {
+  toast('设备将干净全刷后立即进入 0.03mA 深度省电休眠！');
+  await sendCmd({ cmd: 'sleep' });
+  setTimeout(() => {
+    gotStatus = false;
+    setConnUI('off', '设备已进入 0.03mA 深度省电休眠，现在可以拔掉 USB 线了', '下次插线点「连接墨水屏」会自动唤醒');
+    if (port) document.getElementById('btnWake').style.display = '';
+  }, 4800);
+}
+
+async function cmdSaveWifi() {
+  const ssid = document.getElementById('ssid').value.trim();
+  const password = document.getElementById('password').value;
+  if (!ssid) { toast('请输入 Wi-Fi 名称'); return; }
+  toast('正在保存 Wi-Fi 并执行一次短暂拉取测试...');
+  await sendCmd({ cmd: 'wifi', ssid, password, test: true });
+}
+</script>
+</body>
+</html>
