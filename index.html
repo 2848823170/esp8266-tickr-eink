@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TICKR · E-INK 在线一键刷机 &amp; USB 控制台</title>
+<style>
+:root{
+  --bg:#f4f4f0; --card:#ffffff; --ink:#111111; --muted:#686864;
+  --line:#e2e2dc; --soft:#f8f8f5; --ok:#127a3a; --ok-bg:#edf9f1; --ok-line:#b7e4c7;
+  --warn:#9a4c00; --warn-bg:#fff6ea; --warn-line:#f2c994;
+  --err:#b42318; --err-bg:#fef3f2; --err-line:#fecdca;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg); color:var(--ink); padding:20px 16px 48px; line-height:1.45;
+}
+.wrap{max-width:640px;margin:0 auto}
+.hdr{
+  background:#111; color:#fff; padding:18px 20px; border-radius:16px;
+  margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;
+}
+.hdr h1{font-size:18px;font-weight:800;letter-spacing:.4px}
+.hdr .sub{font-size:12px;color:#bbb;margin-top:3px}
+.pill-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pill{
+  font-size:11px; background:#262626; color:#eee; padding:4px 10px;
+  border-radius:20px; font-family:ui-monospace,Consolas,monospace; text-decoration:none;
+}
+a.pill:hover{background:#3a3a3a}
+.step-badge{
+  display:inline-flex; align-items:center; justify-content:center;
+  background:#111; color:#fff; font-size:10.5px; font-weight:800;
+  padding:2px 8px; border-radius:20px; margin-right:6px; letter-spacing:.4px;
+}
+.flash-card{
+  background:var(--card); border:1.5px solid #111; border-radius:16px;
+  padding:16px 18px; margin-bottom:14px; box-shadow:0 4px 18px rgba(0,0,0,.05);
+}
+.flash-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.flash-title{font-size:14.5px;font-weight:800;display:flex;align-items:center}
+.flash-sub{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.55}
+.fw-tag{
+  font-size:11px; font-family:ui-monospace,Consolas,monospace; background:#f0f0ea;
+  border:1px solid var(--line); color:#222; padding:3px 9px; border-radius:20px; white-space:nowrap;
+}
+.flash-actions{display:flex;gap:9px;margin-top:13px;flex-wrap:wrap}
+.flash-actions .btn-primary{flex:1.4;min-width:200px}
+.flash-actions .btn-secondary{flex:0.8;min-width:140px}
+.prog-wrap{display:none;margin-top:13px}
+.prog-head{display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:6px;gap:8px}
+.prog-bar-bg{height:10px;background:#e8e8e2;border-radius:99px;overflow:hidden}
+.prog-bar-fill{height:100%;width:0%;background:#111;border-radius:99px;transition:width .16s linear}
+.prog-bar-fill.done{background:var(--ok)}
+.prog-bar-fill.err{background:var(--err)}
+.flash-ok-banner{
+  display:none; margin-top:12px; background:var(--ok-bg); border:1px solid var(--ok-line);
+  color:var(--ok); border-radius:11px; padding:11px 13px;
+  align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; font-size:12.5px; font-weight:600;
+}
+.flash-err-banner{
+  display:none; margin-top:12px; background:var(--err-bg); border:1px solid var(--err-line);
+  color:var(--err); border-radius:11px; padding:10px 13px; font-size:12px; line-height:1.55;
+}
+.flash-opt{margin-top:10px;font-size:11.5px;color:var(--muted)}
+.flash-opt label.chk{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:500;margin:6px 0 0}
+.flash-opt input[type=checkbox]{width:auto;padding:0;margin:0}
+.conn-bar{
+  background:var(--card); border:1.5px solid var(--line); border-radius:14px;
+  padding:14px 16px; margin-bottom:14px; display:flex; flex-wrap:wrap;
+  justify-content:space-between; align-items:center; gap:10px;
+}
+.conn-state{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:700}
+.dot{width:10px;height:10px;border-radius:50%;background:#bbb;flex-shrink:0}
+.dot.on{background:#18a04b;box-shadow:0 0 0 3px rgba(24,160,75,.18)}
+.dot.busy{background:#d97706;box-shadow:0 0 0 3px rgba(217,119,6,.2)}
+.conn-meta{font-size:11px;color:var(--muted);font-family:ui-monospace,Consolas,monospace;margin-top:2px}
+.conn-btns{display:flex;gap:8px;flex-wrap:wrap}
+button{
+  border:none; border-radius:9px; font-size:13px; font-weight:700;
+  cursor:pointer; padding:10px 14px; transition:opacity .12s,transform .08s,background .12s;
+}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.42;cursor:not-allowed;transform:none}
+.btn-dark{background:#111;color:#fff}
+.btn-dark:hover:not(:disabled){background:#272727}
+.btn-ok{background:var(--ok);color:#fff}
+.btn-light{background:#e9e9e3;color:#111}
+.btn-light:hover:not(:disabled){background:#deded6}
+.btn-outline{background:#fff;color:#111;border:1.5px solid #ccc}
+.btn-outline:hover:not(:disabled){border-color:#777}
+.btn-sleep{background:#1f2937;color:#fff}
+.panel{transition:opacity .18s}
+.panel.locked{opacity:.48;pointer-events:none;user-select:none}
+.card{
+  background:var(--card); border:1px solid var(--line); border-radius:14px;
+  padding:15px 16px; margin-bottom:13px;
+}
+.sec-title{
+  font-size:12px; font-weight:700; color:var(--muted); letter-spacing:.5px;
+  margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;
+}
+.asset-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.asset-btn{
+  border:1.5px solid var(--line); background:var(--soft); border-radius:10px;
+  padding:10px 4px; text-align:center; cursor:pointer; transition:all .12s;
+}
+.asset-btn:hover{border-color:#777}
+.asset-btn.active{background:#111;color:#fff;border-color:#111}
+.asset-btn .sym{font-size:13px;font-weight:800}
+.asset-btn .prc{font-size:11px;font-family:ui-monospace,Consolas,monospace;margin-top:3px;opacity:.92}
+.asset-btn .chg{font-size:10px;font-family:ui-monospace,Consolas,monospace;margin-top:1px}
+.tf-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tf-btn{
+  border:1.5px solid var(--line); background:var(--soft); border-radius:9px;
+  padding:9px 6px; text-align:center; font-size:13px; font-weight:700; cursor:pointer;
+}
+.tf-btn:hover{border-color:#777}
+.tf-btn.active{background:#111;color:#fff;border-color:#111}
+.tf-btn .subt{font-size:10px;font-weight:400;opacity:.72;margin-top:1px}
+.ui-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.ui-btn{
+  border:1.5px solid var(--line); background:var(--soft); border-radius:10px;
+  padding:11px 12px; text-align:left; cursor:pointer;
+}
+.ui-btn:hover{border-color:#777}
+.ui-btn.active{background:#111;color:#fff;border-color:#111}
+.ui-btn .t{font-size:13px;font-weight:700}
+.ui-btn .d{font-size:11px;opacity:.72;margin-top:3px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
+select,input{
+  width:100%; padding:9px 10px; border:1px solid #ccc; border-radius:8px;
+  font-size:13px; background:#fff; color:#111;
+}
+.btn-row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn-row button{flex:1;min-width:130px}
+.note{
+  font-size:11.5px; color:#444; background:#f7f7f2; border:1px solid #e4e4dc;
+  border-radius:9px; padding:10px 12px; margin-top:11px; line-height:1.6;
+}
+.warn-banner{
+  display:none; background:var(--warn-bg); border:1px solid var(--warn-line); color:var(--warn);
+  border-radius:12px; padding:12px 14px; font-size:12.5px; margin-bottom:13px; line-height:1.55;
+}
+details summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--muted);user-select:none}
+.logbox{
+  margin-top:10px; background:#141414; color:#d8f3dc; border-radius:9px;
+  padding:10px; font-family:ui-monospace,Consolas,monospace; font-size:11px;
+  max-height:190px; overflow-y:auto; white-space:pre-wrap; word-break:break-all;
+}
+.preview-img{
+  width:100%; border-radius:10px; border:1px solid var(--line); margin-top:10px; display:block;
+}
+.toast{
+  position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+  background:#111; color:#fff; padding:9px 18px; border-radius:22px;
+  font-size:12.5px; opacity:0; pointer-events:none; transition:opacity .2s; z-index:99;
+  box-shadow:0 6px 20px rgba(0,0,0,.22); max-width:92vw; text-align:center;
+}
+.toast.show{opacity:.96}
+.footer-note{
+  text-align:center; font-size:11.5px; color:var(--muted); margin-top:18px; line-height:1.6;
+}
+.footer-note a{color:#111;font-weight:600}
+@media(max-width:500px){
+  .asset-grid{grid-template-columns:repeat(2,1fr)}
+  .row,.ui-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>TICKR · E-INK 一键刷机 &amp; USB 控制台</h1>
+      <div class="sub">ESP8266 2.9" 墨水屏 · 零安装网页刷入 v7.0 · 刷完即配 Wi-Fi 与 UI</div>
+    </div>
+    <div class="pill-row">
+      <span class="pill" id="batInfo" style="display:none">--V</span>
+      <span class="pill" id="envInfo" style="display:none">--°C</span>
+      <a class="pill" href="https://github.com/2848823170/esp8266-tickr-eink" target="_blank" rel="noopener">GitHub 源码 ↗</a>
+    </div>
+  </div>
+
+  <div class="warn-banner" id="noSerialWarn">
+    ⚠️ 当前浏览器不支持 <b>Web Serial API</b>。请使用桌面版 <b>Chrome</b> 或 <b>Microsoft Edge</b> 打开本页，即可免装任何软件一键刷机与调参！
+  </div>
+  <div class="warn-banner" id="fileProtoWarn">
+    ℹ️ 你正通过本地 <code>file://</code> 方式打开本页：可直接点击「刷入本地 .bin 文件」或在下方「连接墨水屏」调参；如需自动云端拉取固件，请访问
+    <a href="https://2848823170.github.io/esp8266-tickr-eink/" style="color:inherit;font-weight:700">GitHub Pages 在线版</a>。
+  </div>
+
+  <!-- STEP 1: 在线一键刷机卡片 (基于官方 esptool-js, 锁定 115200 适配 CH340) -->
+  <div class="flash-card" id="flashCard">
+    <div class="flash-top">
+      <div>
+        <div class="flash-title"><span class="step-badge">STEP 1</span>在线一键刷入最新固件</div>
+        <div class="flash-sub">
+          专为甘草酸不酸 2.9" 墨水屏（ESP8266EX + CH340）锁定 <b>115200</b> 稳态波特率，写入 <code>0x0</code> 主固件区，默认<b>保留已有 Wi-Fi 配网</b>，约 35 秒完成。
+        </div>
+      </div>
+      <span class="fw-tag" id="fwMeta">v7.0-USB · 526 KB</span>
+    </div>
+
+    <div class="flash-actions">
+      <button class="btn-dark btn-primary" id="btnFlashOnline">⚡ 一键刷入 v7.0-USB 最新固件</button>
+      <button class="btn-outline btn-secondary" id="btnFlashLocal">📁 刷入本地 .bin</button>
+      <input type="file" id="localBinInput" accept=".bin" style="display:none">
+    </div>
+
+    <div class="prog-wrap" id="progWrap">
+      <div class="prog-head">
+        <span id="progLabel">准备连接开发板...</span>
+        <span id="progPct" style="font-family:ui-monospace,Consolas,monospace">0%</span>
+      </div>
+      <div class="prog-bar-bg"><div class="prog-bar-fill" id="progFill"></div></div>
+    </div>
+
+    <div class="flash-ok-banner" id="flashOkBanner">
+      <span>🎉 固件刷入并校验成功，开发板已自动重启！</span>
+      <button class="btn-ok" id="btnPostFlashConnect" style="padding:7px 12px;font-size:12px">🔌 立刻连接下方控制台配 Wi-Fi</button>
+    </div>
+    <div class="flash-err-banner" id="flashErrBanner"></div>
+
+    <details class="flash-opt">
+      <summary>刷机高级选项与详细日志（默认免改）</summary>
+      <label class="chk">
+        <input type="checkbox" id="chkEraseAll">
+        刷机前擦除整个 4MB Flash（⚠️ 会清空已存 Wi-Fi 与缓存，仅救砖或全新重置时勾选）
+      </label>
+      <div class="logbox" id="flashLogBox">等待开始刷机...</div>
+    </details>
+
+    <div class="note" style="margin-top:10px">
+      <b>刷机前 2 秒检查：</b>① 插好带数据传输功能的 USB 线（若弹窗看不到 CH340 串口，请先安装 <a href="https://www.wch.cn/downloads/CH341SER_EXE.html" target="_blank" rel="noopener" style="color:#111">CH340 驱动</a>）；② 刷机时<b>不要按住机身按键</b>；③ 如已刷好最新版，直接跳过此步点下方「连接墨水屏」即可。
+    </div>
+  </div>
+
+  <!-- STEP 2: 离线 USB 即插即用控制台 (与 TickrEInk_USB_Console.html 100% 同步) -->
+  <div class="conn-bar">
+    <div>
+      <div class="conn-state">
+        <span class="step-badge" style="margin-right:2px">STEP 2</span>
+        <span class="dot" id="connDot"></span>
+        <span id="connText">未连接控制台（刷完后点右侧连接即可配 Wi-Fi / 换 UI）</span>
+      </div>
+      <div class="conn-meta" id="connMeta">零常驻 Wi-Fi · 仅到点短暂连网 ~1.5s 拉取行情，其余时间彻底关射频</div>
+    </div>
+    <div class="conn-btns">
+      <button class="btn-dark" id="btnConnect">🔌 连接墨水屏</button>
+      <button class="btn-outline" id="btnWake" style="display:none" title="若设备正在 0.03mA 深睡中，点此一键唤醒">⚡ 唤醒深睡</button>
+      <button class="btn-light" id="btnDisconnect" style="display:none">断开</button>
+    </div>
+  </div>
+
+  <div class="panel locked" id="mainPanel">
+    <div class="card">
+      <div class="sec-title">
+        <span>当前显示品种（离线秒切 · 0.68s 丝滑局刷）</span>
+        <span id="srcInfo" style="font-family:monospace">--</span>
+      </div>
+      <div class="asset-grid" id="assetGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title"><span>时间周期 (Timeframe)</span><span style="font-size:11px;font-weight:400">切换后自动短连拉取新周期</span></div>
+      <div class="tf-grid" id="tfGrid">
+        <div class="tf-btn" data-tf="0">15 分钟<div class="subt">15m 短线</div></div>
+        <div class="tf-btn" data-tf="1">1 小时<div class="subt">1h 趋势</div></div>
+        <div class="tf-btn" data-tf="2">4 小时<div class="subt">4h 波段</div></div>
+        <div class="tf-btn" data-tf="3">日 线<div class="subt">1d 涨跌</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title"><span>墨水屏 UI 界面风格（5 套可选 · 点选即刻刷屏预览）</span></div>
+      <div class="ui-grid" id="uiGrid">
+        <div class="ui-btn" data-ui="0">
+          <div class="t">Tickrmeter 巨字牌</div>
+          <div class="d">左黑品种块 + 居中超大价格 + 涨跌额</div>
+        </div>
+        <div class="ui-btn" data-ui="1">
+          <div class="t">Tickrmeter + K线图</div>
+          <div class="d">左黑品种块 + 大字报价 + 24根蜡烛图</div>
+        </div>
+        <div class="ui-btn" data-ui="2">
+          <div class="t">Tickrmeter + 走势线</div>
+          <div class="d">左黑品种块 + 报价 + 基准线面积走势</div>
+        </div>
+        <div class="ui-btn" data-ui="3">
+          <div class="t">Pro 全宽 K 线图</div>
+          <div class="d">4品种顶栏 + 全宽24根蜡烛图 + 日期轴</div>
+        </div>
+        <div class="ui-btn" data-ui="4" style="grid-column:1 / -1">
+          <div class="t">Swiss 全宽面积走势图</div>
+          <div class="d">4品种顶栏 + 全宽加粗折线与半色调网点阴影</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title"><span>定时同步、省电墨水与按键偏好</span></div>
+      <div class="row" style="margin-top:0">
+        <div>
+          <label>定时短连 Wi-Fi 更新间隔</label>
+          <select id="refreshMinutes">
+            <option value="1">每 1 分钟</option>
+            <option value="5">每 5 分钟</option>
+            <option value="15">每 15 分钟</option>
+            <option value="60">每 1 小时（省电推荐）</option>
+            <option value="240">每 4 小时（超长续航）</option>
+            <option value="480">每 8 小时（极限续航）</option>
+          </select>
+        </div>
+        <div>
+          <label>离网自动轮播（纯读本地缓存）</label>
+          <select id="autoCycleSec">
+            <option value="0">关闭（固定当前品种）</option>
+            <option value="30">每 30 秒一轮</option>
+            <option value="60">每 1 分钟一轮</option>
+            <option value="300">每 5 分钟一轮</option>
+            <option value="600">每 10 分钟一轮</option>
+            <option value="1800">每 30 分钟一轮</option>
+            <option value="3600">每 1 小时一轮</option>
+            <option value="14400">每 4 小时一轮</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>省电模式（两者平时均关闭 Wi-Fi）</label>
+          <select id="powerMode">
+            <option value="0">离线常亮快切（~15mA · 按键随时秒切）</option>
+            <option value="2">深度省电墨水（0.03mA · 1000mAh 约 4.5~9 个月）</option>
+          </select>
+        </div>
+        <div>
+          <label>去残影洗屏频率</label>
+          <select id="cleanEveryN">
+            <option value="20">丝滑局刷优先（每20次洗屏）</option>
+            <option value="12">丝滑均衡（每12次自动洗屏）</option>
+            <option value="5">强效去残影（每5次自动洗屏）</option>
+            <option value="1">纯净印刷画质（每次全刷）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>屏幕方向（决定三键在右下角或左上角）</label>
+          <select id="rotation">
+            <option value="1">正向 90°（三键在右下：左切品种 / 中换周期 / 最右RST）</option>
+            <option value="3">翻转 270°（三键在左上：最左RST / 中换周期 / 右切品种）</option>
+          </select>
+        </div>
+        <div>
+          <label>两个功能键分配（靠外角那颗永远是硬件 RST）</label>
+          <select id="swapButtons">
+            <option value="0">默认（中键换周期 · 侧键切品种）</option>
+            <option value="1">对调（中键切品种 · 侧键换周期）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-dark" id="btnSync">⚡ 短连拉取最新行情</button>
+        <button class="btn-light" id="btnFullRefresh">🧹 全屏洗屏去残影</button>
+        <button class="btn-sleep" id="btnSleepNow">🌙 立即进入深睡省电</button>
+      </div>
+
+      <div class="note">
+        <b>零常驻 Wi-Fi 省电工作流：</b><br>
+        ① 日常 Wi-Fi 彻底关闭，只在到达上面设定的 <b>1h / 4h / 8h</b> 间隔时用 BSSID+静态 IP 秒连 ~1.5s 拉取行情并关射频。<br>
+        ② 想调参数时直接插电脑 USB 点「连接墨水屏」——<b>即使设备正在深度休眠，也会自动通过 USB 一键唤醒</b>，调完点「立即进入深睡省电」即可拔线拿走！
+      </div>
+    </div>
+
+    <div class="card">
+      <details open>
+        <summary>配置定时拉取用的 Wi-Fi 密码（当前：<span id="curWifi">--</span>）</summary>
+        <div class="row" style="margin-top:10px">
+          <div><label>Wi-Fi 名称 (仅支持 2.4GHz)</label><input id="ssid" placeholder="输入家里 / 办公室 2.4G Wi-Fi"></div>
+          <div><label>Wi-Fi 密码</label><input id="password" type="password" placeholder="输入 Wi-Fi 密码"></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn-dark" id="btnSaveWifi">保存 Wi-Fi 并测试一次短暂拉取</button>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>设备实时运行日志与硬件状态（调试展开）</summary>
+        <div class="logbox" id="logBox">等待连接 USB 设备...</div>
+      </details>
+    </div>
+  </div>
+
+  <!-- 5 套 UI 预览与机身按键速查 (始终可展开查看) -->
+  <div class="card">
+    <details>
+      <summary>查看 5 套内置 UI 显存效果预览 &amp; 机身三键说明</summary>
+      <img class="preview-img" src="./screenshots/ALL_UI_Preview.png" alt="5套墨水屏 UI 真实显存预览" loading="lazy">
+      <div class="note">
+        <b>翻转 270°（三颗白色按键在左上角）操作速查：</b><br>
+        • <b>最左键（RST）</b>：硬件复位 / 唤醒深睡（唤醒后 60 秒内可自由按其他键）<br>
+        • <b>中间键（GPIO0）</b>：切换趋势周期 <code>15M → 1H → 4H → 1D</code>（支持 420ms 连按直跳，勿按住此键按 RST）<br>
+        • <b>最右键（GPIO3）</b>：离线秒切 <code>BTC / ETH / NVDA / QQQ</code>（0.68s 零耗电局刷）
+      </div>
+    </details>
+  </div>
+
+  <div class="footer-note">
+    开源项目 <a href="https://github.com/2848823170/esp8266-tickr-eink" target="_blank" rel="noopener">2848823170/esp8266-tickr-eink</a> · 基于官方 <code>esptool-js</code> &amp; Web Serial API · 全程在浏览器本地完成，不上传任何 Wi-Fi 密码
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { ESPLoader, Transport } from './vendor/esptool-js.bundle.js';
+
+const FIRMWARE_URL  = './backup/tickr_eink_v7_lowpower_verified.bin';
+const FIRMWARE_NAME = 'tickr_eink_v7_lowpower_verified.bin';
+const FLASH_BAUD    = 115200; // CH340 实测 100% 零丢包波特率，严禁升至 460800/921600
+const SYMS          = ['BTC', 'ETH', 'NVDA', 'QQQ'];
+
+let port = null, reader = null, keepReading = false;
+let lineBuf = '', gotStatus = false, statusWaitTimer = null;
+let isFlashing = false;
+let lastFlashedPort = null;
+
+const $ = (id) => document.getElementById(id);
+
+if (!('serial' in navigator)) {
+  $('noSerialWarn').style.display = 'block';
+  $('btnFlashOnline').disabled = true;
+  $('btnFlashLocal').disabled = true;
+  $('btnConnect').disabled = true;
+}
+if (location.protocol === 'file:') {
+  $('fileProtoWarn').style.display = 'block';
+}
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._tid);
+  toast._tid = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function addLog(line) {
+  const box = $('logBox');
+  const ts = new Date().toTimeString().slice(0, 8);
+  box.textContent += `[${ts}] ${line}\n`;
+  if (box.textContent.length > 9000) box.textContent = box.textContent.slice(-6500);
+  box.scrollTop = box.scrollHeight;
+}
+
+function addFlashLog(line) {
+  const box = $('flashLogBox');
+  const ts = new Date().toTimeString().slice(0, 8);
+  box.textContent += `[${ts}] ${line}\n`;
+  if (box.textContent.length > 10000) box.textContent = box.textContent.slice(-7000);
+  box.scrollTop = box.scrollHeight;
+}
+
+function setFlashProgress(pct, label, mode = '') {
+  $('progWrap').style.display = 'block';
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  $('progLabel').textContent = label;
+  $('progPct').textContent = `${clamped}%`;
+  const fill = $('progFill');
+  fill.style.width = `${clamped}%`;
+  fill.className = 'prog-bar-fill' + (mode ? ' ' + mode : '');
+}
+
+function setFlashButtonsBusy(busy) {
+  isFlashing = busy;
+  $('btnFlashOnline').disabled = busy || !('serial' in navigator);
+  $('btnFlashLocal').disabled  = busy || !('serial' in navigator);
+  $('btnConnect').disabled     = busy || !('serial' in navigator);
+}
+
+// ==================== STEP 1: 官方 esptool-js 一键刷机引擎 ====================
+async function runFlashWithBytes(fwBytes, labelName) {
+  if (isFlashing) return;
+  $('flashOkBanner').style.display = 'none';
+  $('flashErrBanner').style.display = 'none';
+  $('flashLogBox').textContent = '';
+
+  // 若下方控制台正占用着串口，先优雅断开释放端口再刷机
+  if (port) {
+    addFlashLog('先自动断开下方 USB 控制台连接以释放串口...');
+    await disconnectUsb();
+    await new Promise(r => setTimeout(r, 250));
+  }
+
+  let selectedPort = null;
+  try {
+    setFlashButtonsBusy(true);
+    setFlashProgress(2, '请在浏览器弹窗中选择开发板串口 (CH340)...');
+    selectedPort = await navigator.serial.requestPort();
+  } catch (e) {
+    setFlashButtonsBusy(false);
+    $('progWrap').style.display = 'none';
+    if (e.name !== 'NotFoundError') {
+      $('flashErrBanner').textContent = '❌ 串口选择失败：' + e.message;
+      $('flashErrBanner').style.display = 'block';
+    }
+    return;
+  }
+
+  let transport = null;
+  try {
+    setFlashProgress(6, '正在连接 ESP8266 芯片并加载刷机引导...');
+    addFlashLog(`固件：${labelName} (${(fwBytes.length / 1024).toFixed(1)} KB)，波特率：${FLASH_BAUD}`);
+
+    transport = new Transport(selectedPort, false);
+    const term = {
+      clean() {},
+      writeLine(data) { if (data && data.trim()) addFlashLog(data.trim()); },
+      write(data) {
+        if (!data) return;
+        const clean = data.replace(/\r/g, '').trim();
+        if (clean && clean !== '.') addFlashLog(clean);
+      }
+    };
+
+    const esploader = new ESPLoader({
+      transport,
+      baudrate: FLASH_BAUD,
+      romBaudrate: FLASH_BAUD,
+      terminal: term
+    });
+
+    const chip = await esploader.main();
+    addFlashLog(`✅ 识别到芯片：${chip}`);
+    if (!String(chip).toUpperCase().includes('ESP8266')) {
+      throw new Error(`检测到的芯片是 "${chip}" 而非 ESP8266，已自动中止以保护你的设备！`);
+    }
+
+    const eraseAll = $('chkEraseAll').checked;
+    if (eraseAll) {
+      setFlashProgress(10, '正在擦除整片 4MB Flash（约 8 秒）...');
+      addFlashLog('⚠️ 已勾选全片擦除模式');
+    } else {
+      setFlashProgress(12, '正在压缩并写入主固件到 0x0（约 35 秒，请勿拔线）...');
+    }
+
+    const t0 = Date.now();
+    await esploader.writeFlash({
+      fileArray: [{ data: esploader.ui8ToBstr(fwBytes), address: 0x0 }],
+      flashSize: 'keep',
+      flashMode: 'keep',
+      flashFreq: 'keep',
+      eraseAll,
+      compress: true,
+      reportProgress: (_idx, written, total) => {
+        const ratio = total > 0 ? (written / total) : 0;
+        const pct = 12 + ratio * 84;
+        const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+        setFlashProgress(
+          pct,
+          `正在烧录 ${labelName} · ${Math.round(ratio * 100)}% (${elapsed}s，请勿拔线)`
+        );
+      }
+    });
+
+    setFlashProgress(98, '烧录校验完成，正在硬件复位启动新固件...');
+    await esploader.after('hard_reset');
+    await transport.disconnect();
+    transport = null;
+
+    lastFlashedPort = selectedPort;
+    setFlashProgress(100, `🎉 刷机成功！（耗时 ${((Date.now() - t0) / 1000).toFixed(1)} 秒）`, 'done');
+    addFlashLog('🎉 刷机全部完成，开发板已通过 RTS 复位启动！');
+    $('flashOkBanner').style.display = 'flex';
+    toast('🎉 刷机成功！点击绿色按钮即可直接连入控制台配 Wi-Fi');
+  } catch (e) {
+    console.error(e);
+    setFlashProgress(100, '刷机中断：' + (e.message || e), 'err');
+    addFlashLog('❌ 异常：' + (e.message || e));
+    let hint = '';
+    const msg = String(e.message || e);
+    if (msg.includes('Failed to open') || msg.includes('already open') || msg.includes('busy')) {
+      hint = '<br>💡 串口可能正被其他软件（如串口助手 / PlatformIO / 另一个标签页）占用，请关闭后重试。';
+    } else if (msg.includes('Failed to connect') || msg.includes('Timed out')) {
+      hint = '<br>💡 请确认已插紧数据线、选对 CH340 端口，或重新拔插 USB 后再试一次。';
+    }
+    $('flashErrBanner').innerHTML = `❌ 刷机失败：${msg}${hint}`;
+    $('flashErrBanner').style.display = 'block';
+    try { if (transport) await transport.disconnect(); } catch (_) {}
+    try { if (selectedPort && selectedPort.readable) await selectedPort.close(); } catch (_) {}
+  } finally {
+    setFlashButtonsBusy(false);
+  }
+}
+
+async function flashOnlineLatest() {
+  if (location.protocol === 'file:') {
+    toast('本地 file:// 无法自动拉取相对路径，请点右侧「刷入本地 .bin」或访问在线版');
+    $('localBinInput').click();
+    return;
+  }
+  try {
+    setFlashButtonsBusy(true);
+    setFlashProgress(2, '正在从仓库下载最新验证固件 v7.0-USB...');
+    const res = await fetch(FIRMWARE_URL, { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`固件下载失败 (HTTP ${res.status})`);
+    const buf = await res.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    if (bytes.length < 100000 || bytes[0] !== 0xE9) {
+      throw new Error('固件校验异常（非有效 ESP8266 镜像魔数 0xE9）');
+    }
+    setFlashButtonsBusy(false);
+    await runFlashWithBytes(bytes, FIRMWARE_NAME);
+  } catch (e) {
+    setFlashButtonsBusy(false);
+    setFlashProgress(100, '下载固件失败', 'err');
+    $('flashErrBanner').textContent = '❌ ' + (e.message || e);
+    $('flashErrBanner').style.display = 'block';
+  }
+}
+
+$('btnFlashOnline').addEventListener('click', flashOnlineLatest);
+$('btnFlashLocal').addEventListener('click', () => $('localBinInput').click());
+$('localBinInput').addEventListener('change', async (ev) => {
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes.length < 4096) {
+    toast('文件太小，不是有效的固件 .bin 文件');
+    return;
+  }
+  await runFlashWithBytes(bytes, file.name);
+});
+
+$('btnPostFlashConnect').addEventListener('click', async () => {
+  if (isFlashing) return;
+  if (lastFlashedPort) {
+    try {
+      await openSelectedPort(lastFlashedPort);
+      $('connDot').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    } catch (e) {
+      addLog('复用串口失败，转手动选择：' + e.message);
+    }
+  }
+  await connectUsb();
+});
+
+// ==================== STEP 2: 离线 USB 串口控制台引擎 ====================
+function setConnUI(state, text, meta) {
+  const dot = $('connDot');
+  dot.className = 'dot' + (state === 'on' ? ' on' : (state === 'busy' ? ' busy' : ''));
+  $('connText').textContent = text;
+  if (meta) $('connMeta').textContent = meta;
+  const connected = (state === 'on' || state === 'busy');
+  $('btnConnect').style.display = connected ? 'none' : '';
+  $('btnDisconnect').style.display = connected ? '' : 'none';
+  $('btnWake').style.display = (port && !gotStatus) ? '' : 'none';
+  $('mainPanel').classList.toggle('locked', !gotStatus);
+}
+
+function fmtP(p) {
+  if (!p || p <= 0) return '--';
+  return p >= 1000 ? ('$' + Math.round(p).toLocaleString()) : ('$' + p.toFixed(2));
+}
+
+function renderStatus(d) {
+  gotStatus = true;
+  clearTimeout(statusWaitTimer);
+  setConnUI(
+    d.wifiActive ? 'busy' : 'on',
+    d.wifiActive ? '短暂联网同步中...' : '已通过 USB 连接 · Wi-Fi 已彻底关闭',
+    `固件 ${d.ver || 'v7'} · 局刷 ${d.lastDrawMs || 0}ms · Heap ${d.freeHeap || 0}B · ${d.lastSyncMsg || '离线就绪'}`
+  );
+
+  const bi = $('batInfo');
+  bi.style.display = '';
+  bi.textContent = `${(d.bat || 0).toFixed(2)}V (${d.batPct || 0}%)`;
+  if (typeof d.tempC === 'number' && d.tempC > -50) {
+    const ei = $('envInfo');
+    ei.style.display = '';
+    ei.textContent = `${d.tempC.toFixed(1)}°C · ${Math.round(d.humiPct || 0)}%`;
+  }
+  $('curWifi').textContent = d.ssid || '未设置';
+  const curA = (d.assets && d.assets[d.assetIdx]) || {};
+  $('srcInfo').textContent = curA.valid ? `${SYMS[d.assetIdx]} · 缓存源 ${curA.src}` : '待同步';
+
+  const ag = $('assetGrid');
+  ag.innerHTML = '';
+  SYMS.forEach((s, i) => {
+    const item = (d.assets && d.assets[i]) || {};
+    const div = document.createElement('div');
+    div.className = 'asset-btn' + (i === d.assetIdx ? ' active' : '');
+    const chgTxt = item.valid ? ((item.chg >= 0 ? '+' : '') + item.chg.toFixed(2) + '%') : '--';
+    div.innerHTML = `<div class="sym">${s}</div><div class="prc">${item.valid ? fmtP(item.price) : '--'}</div><div class="chg">${chgTxt}</div>`;
+    div.onclick = () => sendConfig({ assetIdx: i });
+    ag.appendChild(div);
+  });
+
+  [...$('tfGrid').children].forEach((el, i) => el.classList.toggle('active', i === d.timeframeIdx));
+  [...$('uiGrid').children].forEach((el, i) => el.classList.toggle('active', i === d.uiTheme));
+
+  $('refreshMinutes').value = String(d.refreshMinutes || 60);
+  $('autoCycleSec').value = String(d.autoCycleSec || 0);
+  $('powerMode').value = (d.powerMode === 2) ? '2' : '0';
+  $('cleanEveryN').value = String(d.cleanEveryN || 12);
+  $('rotation').value = String(d.rotation === 3 ? 3 : 1);
+  $('swapButtons').value = d.swapButtons ? '1' : '0';
+}
+
+function handleLine(line) {
+  line = line.trim();
+  if (!line) return;
+  const idx = line.indexOf('@@{');
+  if (idx >= 0) {
+    try {
+      const obj = JSON.parse(line.slice(idx + 2));
+      if (obj.type === 'status') {
+        renderStatus(obj);
+      } else if (obj.type === 'busy') {
+        setConnUI('busy', obj.msg || '同步中...', 'Wi-Fi 短暂开启中，拉完后立刻关闭');
+        toast(obj.msg || '同步中...');
+        addLog('⏳ ' + obj.msg);
+      } else if (obj.type === 'log') {
+        toast(obj.msg);
+        addLog('ℹ️ ' + obj.msg);
+      } else if (obj.type === 'boot') {
+        addLog('🔌 ' + obj.msg);
+        sendCmd({ cmd: 'status', refreshSensors: true });
+      }
+    } catch (e) {
+      addLog('JSON解析跳过: ' + line);
+    }
+  } else {
+    addLog(line);
+  }
+}
+
+async function readLoop() {
+  const decoder = new TextDecoder();
+  while (port && port.readable && keepReading) {
+    reader = port.readable.getReader();
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (value) {
+          lineBuf += decoder.decode(value, { stream: true });
+          const parts = lineBuf.split('\n');
+          lineBuf = parts.pop();
+          for (const p of parts) handleLine(p);
+        }
+      }
+    } catch (e) {
+      if (keepReading) addLog('串口读取中断: ' + e.message);
+    } finally {
+      try { reader.releaseLock(); } catch (_) {}
+      reader = null;
+    }
+  }
+}
+
+async function sendCmd(obj) {
+  if (!port || !port.writable) {
+    toast('请先点击连接墨水屏');
+    return;
+  }
+  const enc = new TextEncoder();
+  const payload = JSON.stringify(obj) + '\n';
+  const w = port.writable.getWriter();
+  try {
+    await w.write(enc.encode(payload));
+  } finally {
+    w.releaseLock();
+  }
+}
+
+async function wakeDevice() {
+  if (!port) return;
+  setConnUI('busy', '正在通过 USB 自动唤醒深睡中的墨水屏...', '发送硬件复位脉冲并握手进入 USB 调参模式');
+  addLog('⚡ 发送 USB RTS 唤醒脉冲...');
+  try {
+    await port.setSignals({ dataTerminalReady: false, requestToSend: true });
+    await new Promise(r => setTimeout(r, 90));
+    await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+  } catch (e) {
+    addLog('唤醒信号异常: ' + e.message);
+  }
+  for (let i = 0; i < 12 && !gotStatus && port; i++) {
+    await new Promise(r => setTimeout(r, 150));
+    try { await sendCmd({ cmd: 'status', refreshSensors: true }); } catch (_) {}
+  }
+  if (!gotStatus && port) {
+    setConnUI('busy', '仍未收到回应，请确认已刷入本固件且选对 COM 口（CH340）', '点右上角「唤醒深睡」或轻按机身 RST 可重试');
+    $('btnWake').style.display = '';
+  }
+}
+
+async function openSelectedPort(selectedPort) {
+  port = selectedPort;
+  gotStatus = false;
+  lineBuf = '';
+  await port.open({ baudRate: 115200 });
+  try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (_) {}
+  keepReading = true;
+  readLoop();
+
+  setConnUI('busy', '正在握手读取墨水屏状态...', '若设备处于深度休眠，1 秒后将自动唤醒');
+  addLog('✅ USB 串口已打开 (115200)');
+  await new Promise(r => setTimeout(r, 120));
+  await sendCmd({ cmd: 'status', refreshSensors: true });
+
+  statusWaitTimer = setTimeout(() => {
+    if (!gotStatus && port) wakeDevice();
+  }, 850);
+}
+
+async function connectUsb() {
+  if (isFlashing) return;
+  try {
+    const selected = await navigator.serial.requestPort();
+    await openSelectedPort(selected);
+  } catch (e) {
+    if (e.name !== 'NotFoundError') {
+      toast('连接失败：' + e.message);
+      addLog('❌ ' + e.message);
+    }
+  }
+}
+
+async function disconnectUsb() {
+  clearTimeout(statusWaitTimer);
+  keepReading = false;
+  gotStatus = false;
+  try { if (reader) await reader.cancel(); } catch (_) {}
+  try { if (port) await port.close(); } catch (_) {}
+  port = null;
+  setConnUI('off', '已断开连接（可随时重新插入并点击连接）', '设备已回归离线低功耗运行');
+  addLog('🔌 已断开 USB 串口');
+}
+
+if ('serial' in navigator) {
+  navigator.serial.addEventListener('disconnect', (ev) => {
+    if (port && ev.target === port) {
+      disconnectUsb();
+      toast('检测到 USB 线已拔出');
+    }
+  });
+}
+
+async function sendConfig(patch) {
+  toast('已通过 USB 下发，墨水屏丝滑切换中...');
+  await sendCmd({ cmd: 'config', ...patch });
+}
+
+async function savePrefs() {
+  await sendConfig({
+    refreshMinutes: parseInt($('refreshMinutes').value),
+    autoCycleSec: parseInt($('autoCycleSec').value),
+    powerMode: parseInt($('powerMode').value),
+    cleanEveryN: parseInt($('cleanEveryN').value),
+    rotation: parseInt($('rotation').value),
+    swapButtons: $('swapButtons').value === '1'
+  });
+}
+
+$('btnConnect').addEventListener('click', connectUsb);
+$('btnWake').addEventListener('click', wakeDevice);
+$('btnDisconnect').addEventListener('click', disconnectUsb);
+
+[...$('tfGrid').children].forEach(el => {
+  el.addEventListener('click', () => sendConfig({ timeframeIdx: parseInt(el.dataset.tf) }));
+});
+[...$('uiGrid').children].forEach(el => {
+  el.addEventListener('click', () => sendConfig({ uiTheme: parseInt(el.dataset.ui) }));
+});
+['refreshMinutes', 'autoCycleSec', 'powerMode', 'cleanEveryN', 'rotation', 'swapButtons'].forEach(id => {
+  $(id).addEventListener('change', savePrefs);
+});
+
+$('btnSync').addEventListener('click', async () => {
+  toast('已通知设备短暂开启 Wi-Fi 拉取最新 4 品种...');
+  await sendCmd({ cmd: 'sync', all: true });
+});
+$('btnFullRefresh').addEventListener('click', async () => {
+  toast('正在执行深度双循环洗屏去残影...');
+  await sendCmd({ cmd: 'refresh', full: true, deep: true });
+});
+$('btnSleepNow').addEventListener('click', async () => {
+  toast('设备将干净全刷后立即进入 0.03mA 深度省电休眠！');
+  await sendCmd({ cmd: 'sleep' });
+  setTimeout(() => {
+    gotStatus = false;
+    setConnUI('off', '设备已进入 0.03mA 深度省电休眠，现在可以拔掉 USB 线了', '下次插线点「连接墨水屏」会自动唤醒');
+    if (port) $('btnWake').style.display = '';
+  }, 4800);
+});
+$('btnSaveWifi').addEventListener('click', async () => {
+  const ssid = $('ssid').value.trim();
+  const password = $('password').value;
+  if (!ssid) { toast('请输入 Wi-Fi 名称'); return; }
+  toast('正在保存 Wi-Fi 并执行一次短暂拉取测试...');
+  await sendCmd({ cmd: 'wifi', ssid, password, test: true });
+});
+</script>
+</body>
+</html>

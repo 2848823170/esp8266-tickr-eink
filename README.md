@@ -4,7 +4,11 @@
 ![Display](https://img.shields.io/badge/Display-2.9%22%20IL3820%20296%C3%97128-black)
 ![Power](https://img.shields.io/badge/Deep%20Sleep%20Wake-3.90s%20(Wi--Fi%201.54s)-brightgreen)
 ![Battery](https://img.shields.io/badge/Battery%20Life-4.5~9%20Months%20(1000mAh)-success)
-![Console](https://img.shields.io/badge/Config-Offline%20USB%20Web%20Serial-orange)
+![Flasher](https://img.shields.io/badge/Web%20Flasher-One--Click%20Online-orange)
+
+> **⚡ 免装任何软件！Chrome / Edge 在线一键刷机 + USB 调参控制台**：
+> 👉 **[点此打开在线一键刷机 &amp; USB 控制台（GitHub Pages）](https://2848823170.github.io/esp8266-tickr-eink/)**
+> 插上 USB 线 → 35 秒一键刷入最新 `v7.0-USB` 固件（已锁定 `115200` 适配 CH340）→ 同页面直接配 Wi-Fi 与换 UI！
 
 专为 **2.9 寸黑白电子纸开发板（甘草酸不酸 天气墨水屏 / `ESP8266EX` + `GDEM029A01 / GDEH029A1` `296×128` `IL3820`）** 打造的极简低功耗加密 + 美股行情显示器。
 
@@ -146,9 +150,16 @@
 
 ---
 
-## 七、快速上手：直接烧录 或 从源码编译
+## 七、快速上手：在线一键刷机 / 命令行烧录 / 源码编译
 
-### 方式 A：直接刷入预编译实机验证固件（免装编译环境）
+### 方式 A：浏览器在线一键刷入（最推荐 ⭐，免装 Python / PlatformIO）
+
+1. 用数据线将墨水屏连接到电脑（如首次使用未识别串口，先装 [CH340 驱动](https://www.wch.cn/downloads/CH341SER_EXE.html)）。
+2. 用 **Chrome 或 Edge** 打开 👉 **[在线一键刷机 &amp; USB 控制台](https://2848823170.github.io/esp8266-tickr-eink/)**。
+3. 点击 **「⚡ 一键刷入 v7.0-USB 最新固件」**，选择 `CH340` 串口，等待约 35 秒自动刷完重启。
+4. 点击下方 **「🔌 连接墨水屏」**，直接输入 2.4GHz Wi-Fi 名称与密码、选好 UI 主题即可拔线使用！
+
+### 方式 B：命令行 `esptool` 直接刷入预编译固件
 
 安装 `esptool`（`pip install esptool`）后，将 `COM7` 替换为你的设备端口：
 
@@ -156,9 +167,9 @@
 esptool --port COM7 --baud 115200 write-flash 0x0 backup/tickr_eink_v7_lowpower_verified.bin
 ```
 
-> 刷写 `0x0` 主固件区域**不会擦除** LittleFS 中已保存的个人 Wi-Fi 配置（位于 `0x200000`）。首次刷机后用 Chrome/Edge 打开 [`TickrEInk_USB_Console.html`](TickrEInk_USB_Console.html) 配置 Wi-Fi 即可使用。
+> 刷写 `0x0` 主固件区域**不会擦除** LittleFS 中已保存的个人 Wi-Fi 配置（位于 `0x200000`）。
 
-### 方式 B：使用 PlatformIO 从源码编译烧录
+### 方式 C：使用 PlatformIO 从源码编译烧录
 
 ```bash
 # 1. 编译
@@ -194,7 +205,9 @@ esp8266-btc-eink/
 │   └── tickr_eink_v7_lowpower_verified.bin  # 最新实机验证预编译固件 (可直接 esptool 烧录)
 ├── docs/photos/                        # 5 套 UI 实机拍照图 + USB 控制台截图 (已清除 EXIF 并脱敏)
 ├── screenshots/                        # 5 套 UI 真实显存像素级导出 (1:1 & 3x & 总览拼图)
-├── TickrEInk_USB_Console.html          # 单文件免安装离线 USB Web Serial 控制台
+├── index.html                          # GitHub Pages 在线一键刷机 (esptool-js) + USB 控制台合一页
+├── vendor/esptool-js.bundle.js         # 官方 esptool-js 离线内置包 (免受国内 CDN 波动影响)
+├── TickrEInk_USB_Console.html          # 单文件免安装本地离线 USB Web Serial 控制台
 ├── AI_HANDOFF_DEVICE_GUIDE.md          # 16 条硬件/ESP8266/BearSSL 实测踩坑深度指南
 └── README.md                           # 本项目文档
 ```
